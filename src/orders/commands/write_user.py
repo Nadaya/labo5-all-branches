@@ -27,6 +27,7 @@ def add_user(name: str, email: str):
                                            'id': new_user.id, 
                                            'name': new_user.name,
                                            'email': new_user.email,
+                                           'user_type_id': new_user.user_type_id,
                                            'datetime': str(datetime.datetime.now())})
         return new_user.id
     except Exception as e:
@@ -41,9 +42,26 @@ def delete_user(user_id: int):
     try:
         user = session.query(User).filter(User.id == user_id).first()
         if user:
+            deleted_user_data = {
+                'id': user.id,
+                'name': user.name,
+                'email': user.email
+                'user_type_id': user.user_type_id
+            }
+
             session.delete(user)
             session.commit()
             # TODO: envoyer un evenement UserDeleted à Kafka
+            user_event_producer = UserEventProducer()
+            user_event_producer.get_instance().send('user-events', value={'event': 'UserDeleted',
+                                                'id': deleted_user_data['id'],
+                                                'name': deleted_user_data['name'],
+                                                'email': deleted_user_data['email'],
+                                                'user_type_id': deleted_user_data['user_type_id']
+                                                'datetime': str(datetime.datetime.now())
+                }
+            )
+
             return 1  
         else:
             return 0  
